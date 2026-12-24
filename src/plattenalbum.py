@@ -416,9 +416,6 @@ class Song(collections.UserDict, GObject.Object, metaclass=SongMetaclass):
 	def get_album(self):
 		return Album(self.get_album_artist(), self["album"][0], self["date"][0])
 
-	def get_quoted_file(self):
-		return f'"{self["file"].replace("\"", "\\\"")}"'
-
 class Album(GObject.Object):
 	def __init__(self, artist, name, date):
 		GObject.Object.__init__(self)
@@ -572,6 +569,9 @@ class Client(GObject.Object):
 		self._send_command(command)
 		self._clear_response()
 
+	def _quote(self, string):
+		return f'"{string.replace("\"", "\\\"")}"'
+
 	def update(self):
 		self._send_command("update")
 		# This is a rather ugly workaround for database updates that are quicker
@@ -664,10 +664,10 @@ class Client(GObject.Object):
 		self._run_command(f'deleteid {song["id"]}')
 
 	def add_song(self, song, position):
-		self._run_command(f"add {song.get_quoted_file()} {position}")
+		self._run_command(f'add {self._quote(song["file"])} {position}')
 
 	def append_song(self, song):
-		self._run_command(f"add {song.get_quoted_file()}")
+		self._run_command(f'add {self._quote(song["file"])}')
 
 	def play_song(self, song):
 		self.clear()
@@ -704,20 +704,18 @@ class Client(GObject.Object):
 
 	def append_file_list(self, file_list):
 		for file in file_list.get_files():
-			quoted_file=f'"{file.get_path().replace("\"", "\\\"")}"'
-			self._run_command(f"add {quoted_file}")
+			self._run_command(f"add {self._quote(file.get_path())}")
 
 	def add_file_list(self, file_list, position):
 		pos=int(position)
 		for i, file in enumerate(file_list.get_files()):
-			quoted_file=f'"{file.get_path().replace("\"", "\\\"")}"'
-			self._run_command(f"add {quoted_file} {pos+i}")
+			self._run_command(f"add {self._quote(file.get_path())} {pos+i}")
 
 	def enqueue(self):
 		song=self.currentsong()
 		self.tidy_playlist()
 		self.append_album(song.get_album())
-		self._send_command(f"playlistfind file {song.get_quoted_file()}")
+		self._send_command(f'playlistfind file {self._quote(song["file"])}')
 		if duplicate:=self._parse_song():
 			self._run_command(f'swapid {song["id"]} {duplicate["id"]}')
 			self._run_command(f'deleteid {duplicate["id"]}')
@@ -820,7 +818,7 @@ class Client(GObject.Object):
 
 	def can_show_album(self, song):
 		self._clear_tagtypes()
-		self._send_command(f"find file {song.get_quoted_file()}")
+		self._send_command(f'find file {self._quote(song["file"])}')
 		song=self._parse_song()
 		self._set_default_tagtypes()
 		return bool(song)
@@ -890,11 +888,11 @@ class Client(GObject.Object):
 
 	def _get_cover_with_path(self, song):
 		if (cover_path:=self._get_cover_path(song["file"])) is None:
-			return self._get_binary_cover(song.get_quoted_file()), None
+			return self._get_binary_cover(self._quote(song["file"])), None
 		try:
 			return Gdk.Texture.new_from_filename(cover_path), cover_path
 		except GLib.Error:  # cover can't be loaded
-			return self._get_binary_cover(song.get_quoted_file()), None
+			return self._get_binary_cover(self._quote(song["file"])), None
 
 	def _get_cover(self, song):
 		return self._get_cover_with_path(song)[0]
