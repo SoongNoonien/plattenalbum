@@ -2222,7 +2222,7 @@ class PlaylistWindow(Gtk.Stack):
 		# event controller
 		drop_target=Gtk.DropTarget()
 		drop_target.set_actions(Gdk.DragAction.COPY)
-		drop_target.set_gtypes((Song,Album))
+		drop_target.set_gtypes((Song,Album,Gdk.FileList))
 		status_page.add_controller(drop_target)
 
 		# connect
@@ -2239,6 +2239,8 @@ class PlaylistWindow(Gtk.Stack):
 			self._client.append_song(value)
 		elif isinstance(value, Album):
 			self._client.append_album(value)
+		elif isinstance(value, Gdk.FileList):
+			self._client.append_file_list(value)
 		return True
 
 	def _on_playlist_changed(self, client, version, length, songpos):
