@@ -525,7 +525,7 @@ class Client(GObject.Object):
 			raise CommandError
 		line=line[:-1]
 		if line.startswith("ACK"):
-			if "you don't have permission" in line:
+			if "you don't have permission" in line or "is not allowed" in line:
 				self.emit("server-error", _("No permission"))
 				return
 			raise CommandError(line)
@@ -701,6 +701,17 @@ class Client(GObject.Object):
 		self.clear()
 		self.append_album(album)
 		self.play()
+
+	def append_file_list(self, file_list):
+		for file in file_list.get_files():
+			quoted_file=f'"{file.get_path().replace("\"", "\\\"")}"'
+			self._run_command(f"add {quoted_file}")
+
+	def add_file_list(self, file_list, position):
+		pos=int(position)
+		for i, file in enumerate(file_list.get_files()):
+			quoted_file=f'"{file.get_path().replace("\"", "\\\"")}"'
+			self._run_command(f"add {quoted_file} {pos+i}")
 
 	def enqueue(self):
 		song=self.currentsong()
@@ -2076,7 +2087,7 @@ class PlaylistView(ListBase, Gtk.ListView):
 		self.add_controller(drag_source)
 		drop_target=Gtk.DropTarget()
 		drop_target.set_actions(Gdk.DragAction.COPY|Gdk.DragAction.MOVE)
-		drop_target.set_gtypes((int,Song,Album))
+		drop_target.set_gtypes((int,Song,Album,Gdk.FileList))
 		self.add_controller(drop_target)
 		drop_motion=Gtk.DropControllerMotion()
 		self.add_controller(drop_motion)
@@ -2174,6 +2185,10 @@ class PlaylistView(ListBase, Gtk.ListView):
 				self._client.append_album(value)
 			case Album(), row:
 				self._client.add_album(value, row.song["pos"])
+			case Gdk.FileList(), None:
+				self._client.append_file_list(value)
+			case Gdk.FileList(), row:
+				self._client.add_file_list(value, row.song["pos"])
 		return True
 
 	def _remove_highlight(self):
