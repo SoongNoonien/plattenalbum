@@ -525,6 +525,8 @@ class Client(GObject.Object):
 			if "you don't have permission" in line or "is not allowed" in line:
 				self.emit("server-error", _("Insufficient permissions"))
 				return
+			if "No such song" in line:
+				self.emit("server-error", _("No song"))
 			raise CommandError(line)
 		if line == "OK":
 			return
