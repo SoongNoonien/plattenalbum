@@ -522,10 +522,10 @@ class Client(GObject.Object):
 			raise CommandError
 		line=line[:-1]
 		if line.startswith("ACK"):
-			if "you don't have permission" in line:
+			if line.startswith("ACK [4@"):
 				self.emit("server-error", _("Insufficient permissions"))
 				return
-			if "No such song" in line:
+			if line.startswith("ACK [50@"):
 				self.emit("server-error", _("No song"))
 				return
 			raise CommandError(line)
