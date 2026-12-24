@@ -594,9 +594,7 @@ class Client(GObject.Object):
 				host=GLib.getenv("MPD_HOST")
 				port=GLib.getenv("MPD_PORT")
 				if host is None and port is None:
-					success=self._connect_unix(self._SOCKET_PATH)
-					if not success:
-						success=self._connect_unix("/run/mpd/socket")
+					success=self._connect_unix(self._SOCKET_PATH) or self._connect_unix("/run/mpd/socket")
 				else:
 					if host is None:
 						host="localhost"
@@ -1439,15 +1437,8 @@ class SearchView(Gtk.Stack):
 		self.add_named(status_page, "no-results")
 		self.add_named(scroll, "results")
 
-	def clear(self):
-		self._artist_list.remove_all()
-		self._album_list.remove_all()
-		self._song_list.remove_all()
-		self._adj.set_value(0.0)
-		self.set_visible_child_name("no-results")
-
 	def search(self, search_text):
-		self.clear()
+		self._clear()
 		if (keywords:=search_text.split()):
 			for song in self._client.search_songs(keywords, self._results):
 				self._song_list.append(SongActionRow(song, show_track=False))
@@ -1460,6 +1451,13 @@ class SearchView(Gtk.Stack):
 			self._artist_box.set_visible(self._artist_list.get_first_child() is not None)
 			if self._song_box.get_visible() or self._album_box.get_visible() or self._artist_box.get_visible():
 				self.set_visible_child_name("results")
+
+	def _clear(self):
+		self._artist_list.remove_all()
+		self._album_list.remove_all()
+		self._song_list.remove_all()
+		self._adj.set_value(0.0)
+		self.set_visible_child_name("no-results")
 
 	def _on_artist_activate(self, list_box, row):
 		self.emit("artist-selected", row.artist)
@@ -1533,15 +1531,15 @@ class ArtistList(Gtk.ListView):
 	def _on_updated_db(self, client, database_is_empty):
 		if database_is_empty:
 			self._clear()
-		else:
-			artist=None
-			if (selected:=self._selection_model.get_selected()) is not None:
-				artist=self._selection_model.get_item(selected)
-			elif (song:=self._client.currentsong()):
-				artist=song.get_album_artist()
-			self._refresh()
-			if artist is not None:
-				self.select(artist)
+			return
+		artist=None
+		if (selected:=self._selection_model.get_selected()) is not None:
+			artist=self._selection_model.get_item(selected)
+		elif (song:=self._client.currentsong()):
+			artist=song.get_album_artist()
+		self._refresh()
+		if artist is not None:
+			self.select(artist)
 
 class AlbumMenu(ContextMenu):
 	def __init__(self, grandparent, client):
@@ -1782,13 +1780,9 @@ class AlbumPage(Adw.NavigationPage):
 		self.set_child(toolbar_view)
 
 		# populate
-		if album.name:
-			self.set_title(album.name)
-			title.set_text(album.name)
-		else:
-			self.set_title(_("Unknown Album"))
-			title.set_text(_("Unknown Album"))
-		suptitle.set_text(album.artist.name)
+		self.set_title(album.name or _("Unknown Album"))
+		title.set_text(album.name or _("Unknown Album"))
+		suptitle.set_text(album.artist.name or _("Unknown Artist"))
 		subtitle.set_text(album.date)
 		length.set_text(str(client.get_duration(album)))
 		cover.set_paintable(client.get_cover(album))
@@ -1913,10 +1907,7 @@ class Browser(Gtk.Stack):
 		self.search_entry.set_position(-1)
 
 	def _on_search_changed(self, entry):
-		if (search_text:=self.search_entry.get_text()):
-			self._search_view.search(search_text)
-		else:
-			self._search_view.clear()
+		self._search_view.search(self.search_entry.get_text())
 
 	def _on_search_stopped(self, widget):
 		self._navigation_view.pop_to_tag("collection")
@@ -1951,10 +1942,7 @@ class Browser(Gtk.Stack):
 		self.set_visible_child_name("updating")
 
 	def _on_updated_db(self, client, database_is_empty):
-		if database_is_empty:
-			self.set_visible_child_name("empty-collection")
-		else:
-			self.set_visible_child_name("browser")
+		self.set_visible_child_name("empty-collection" if database_is_empty else "browser")
 
 ############
 # playlist #
@@ -2239,10 +2227,7 @@ class PlaylistWindow(Gtk.Stack):
 		return True
 
 	def _on_playlist_changed(self, client, version, length, songpos):
-		if length:
-			self.set_visible_child_name("playlist")
-		else:
-			self.set_visible_child_name("empty-playlist")
+		self.set_visible_child_name("playlist" if length else "empty-playlist")
 
 	def _on_disconnected(self, *args):
 		self.set_visible_child_name("playlist")
@@ -2453,14 +2438,14 @@ class PlaybackControls(Gtk.Box):
 			self._adjustment.set_value(self._scale.get_fill_level())
 
 	def _on_elapsed(self, client, elapsed, duration):
-		if duration > 0:
-			elapsed=min(elapsed, duration)  # fix display error
-			if not self._seeking:
-				self._adjustment.set_upper(duration)
-				self._adjustment.set_value(elapsed)
-			self._scale.set_fill_level(elapsed)
-		else:
+		if duration <= 0:
 			self._scale.set_range(0, 0)
+			return
+		elapsed=min(elapsed, duration)  # fix display error
+		if not self._seeking:
+			self._adjustment.set_upper(duration)
+			self._adjustment.set_value(elapsed)
+		self._scale.set_fill_level(elapsed)
 
 	def _on_value_changed(self, scale):
 		if (duration:=self._adjustment.get_upper()) > 0:
@@ -2747,7 +2732,7 @@ class MainWindow(Adw.ApplicationWindow):
 		# widgets
 		self._browser=Browser(self._client, self._settings)
 		# TODO: re-enable once https://gitlab.gnome.org/GNOME/gtk/-/work_items/8349 is fixed
-#+		self._browser.search_entry.set_key_capture_widget(self)
+#		self._browser.search_entry.set_key_capture_widget(self)
 		player=Player(self._client, self._settings)
 
 		# actions
@@ -2912,10 +2897,7 @@ class MainWindow(Adw.ApplicationWindow):
 		self._toast_overlay.add_toast(Adw.Toast(title=message))
 
 	def _on_cursor_watch(self, obj, typestring):
-		if obj.get_property("cursor-watch"):
-			self.set_cursor_from_name("progress")
-		else:
-			self.set_cursor_from_name(None)
+		self.set_cursor_from_name("progress" if obj.get_property("cursor-watch") else None)
 
 	def _on_layout_name(self, obj, *args):
 		if obj.get_layout_name() == "bottom-sheet":
@@ -3048,22 +3030,22 @@ class Plattenalbum(Adw.Application):
 	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
 		for action in self._disable_no_song_data:
 			self.lookup_action(action).set_enabled(songpos is not None)
-		if not self._window.is_active() and state != "play":
-			notify=Gio.Notification()
-			notify.add_button(_("Play"), "app.toggle-play")
-			if state == "pause":
-				notify.set_title(_("Playback Paused"))
-				if artist:=song["artist"]:
-					body=_("Next song: “{title}” by “{artist}”").format(title=song["title"][0], artist=str(artist))
-				else:
-					body=_("Next song: “{title}”").format(title=song["title"][0])
-				notify.set_body(body)
-			else:
-				notify.set_title(_("Playback Stopped"))
-				notify.set_body(_("The playlist is over"))
-			self.send_notification("title-change", notify)
-		else:
+		if self._window.is_active() or state == "play":
 			self.withdraw_notification("title-change")
+			return
+		notify=Gio.Notification()
+		notify.add_button(_("Play"), "app.toggle-play")
+		if state == "pause":
+			notify.set_title(_("Playback Paused"))
+			if artist:=song["artist"]:
+				body=_("Next song: “{title}” by “{artist}”").format(title=song["title"][0], artist=str(artist))
+			else:
+				body=_("Next song: “{title}”").format(title=song["title"][0])
+			notify.set_body(body)
+		else:
+			notify.set_title(_("Playback Stopped"))
+			notify.set_body(_("The playlist is over"))
+		self.send_notification("title-change", notify)
 
 	def _on_playlist_changed(self, client, version, length, songpos):
 		for action in self._enable_disable_on_playlist_data:
