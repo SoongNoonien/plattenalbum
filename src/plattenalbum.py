@@ -464,6 +464,7 @@ class Client(GObject.Object):
 		"seeked": (GObject.SignalFlags.RUN_FIRST, None, (float,)),
 	}
 	_COVER_REGEX=re.compile(r"^\.?(album|cover|folder|front).*\.(gif|jpeg|jpg|png)$", flags=re.IGNORECASE)
+	_FAILURE_REGEX=re.compile(r"ACK \[(?P<error>\d+)@(?P<command_listNum>\d+)\] \{(?P<current_command>[^}]+)\} (?P<message_text>.*)")
 	_SOCKET_PATH=GLib.build_filenamev([GLib.get_user_runtime_dir(), "mpd", "socket"])
 	_BUS=Gio.bus_get_sync(Gio.BusType.SESSION, None)  # used for "show in file manager"
 	def __init__(self, settings):
@@ -520,10 +521,11 @@ class Client(GObject.Object):
 			raise CommandError
 		line=line[:-1]
 		if line.startswith("ACK"):
-			if line.startswith("ACK [4@"):
+			match=self._FAILURE_REGEX.fullmatch(line)
+			if match["error"] == "4":
 				self.emit("server-error", _("Insufficient permissions"))
 				return
-			if line.startswith("ACK [50@"):
+			if match["error"] == "50" and match["current_command"] == "add":
 				self.emit("server-error", _("No song"))
 				return
 			raise CommandError(line)
