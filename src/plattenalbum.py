@@ -625,14 +625,15 @@ class Client(GObject.Object):
 			# connected
 			self._send_command("commands")
 			commands=[command for _, command in self._parse_pairs()]
-			self._music_directory=None
-			if "config" in commands and self.is_local():
-				self._music_directory=self.config().get("music_directory")
 			if "tagtypes" not in commands or "status" not in commands:
 				self.close_connection()
 				self.emit("server-error", _("Insufficient permissions"))
 				return False
+			# all necessary commands are allowed
 			self._set_default_tagtypes()
+			self._music_directory=None
+			if "config" in commands and self.is_local():
+				self._music_directory=self.config().get("music_directory")
 			self._settings.set_boolean("manual-connection", manual)
 			self.emit("connected")
 			GLib.timeout_add(100, self._main_loop)
