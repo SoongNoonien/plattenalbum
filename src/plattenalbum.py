@@ -2101,7 +2101,6 @@ class PlaylistView(ListBase, Gtk.ListView):
 		button_controller.connect("pressed", self._on_button_pressed)
 		long_press_controller.connect("pressed", self._on_long_pressed)
 		drag_source.connect("prepare", self._on_drag_prepare)
-		drop_target.connect("accept", self._on_accept)
 		drop_target.connect("drop", self._on_drop)
 		drop_motion.connect("motion", self._on_drop_motion)
 		drop_motion.connect("leave", self._on_drop_leave)
@@ -2175,11 +2174,6 @@ class PlaylistView(ListBase, Gtk.ListView):
 		if (row:=self.get_row_at(x,y)) is not None:
 			return Gdk.ContentProvider.new_for_value(int(row.song["pos"]))
 
-	def _on_accept(self, drop_target, drop):
-		if drop.get_formats().contain_gtype(Gdk.FileList):
-			return self._client.is_local()
-		return True
-
 	def _on_drop(self, drop_target, value, x, y):
 		self._remove_highlight()
 		match value, self.get_row_at(x,y):
@@ -2236,7 +2230,6 @@ class PlaylistWindow(Gtk.Stack):
 		status_page.add_controller(drop_target)
 
 		# connect
-		drop_target.connect("accept", self._on_accept)
 		drop_target.connect("drop", self._on_drop)
 		self._client.connect("playlist", self._on_playlist_changed)
 		self._client.connect("disconnected", self._on_disconnected)
@@ -2244,11 +2237,6 @@ class PlaylistWindow(Gtk.Stack):
 		# packing
 		self.add_named(Gtk.ScrolledWindow(child=playlist_view, propagate_natural_height=True), "playlist")
 		self.add_named(status_page, "empty-playlist")
-
-	def _on_accept(self, drop_target, drop):
-		if drop.get_formats().contain_gtype(Gdk.FileList):
-			return self._client.is_local()
-		return True
 
 	def _on_drop(self, drop_target, value, x, y):
 		if isinstance(value, Song):
