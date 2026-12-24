@@ -495,13 +495,11 @@ class Client(GObject.Object):
 			break
 		else:
 			return False
-		self.server=f"{host}:{port}"
 		self._post_connect()
 		return True
 
 	def _connect_unix(self, socket_path):
 		self._socket=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-		self.server=socket_path
 		if socket_path[0] == "@":
 			socket_path="\0"+socket_path[1:]
 		try:
@@ -658,6 +656,17 @@ class Client(GObject.Object):
 
 	def is_local(self):
 		return self._socket.family == socket.AF_UNIX
+
+	def get_host(self):
+		assert not self.is_local()
+		return self._socket.getpeername()[:2]
+
+	def get_socket(self):
+		assert self.is_local()
+		socket=self._socket.getpeername()
+		if isinstance(socket, bytes):
+			return "@"+socket[1:].decode()
+		return socket
 
 	def delete_song(self, song):
 		try:
@@ -1106,7 +1115,12 @@ class ServerInfo(Adw.Dialog):
 
 		# populate
 		stats=client.stats()
-		server_list.append(PropertyRow(title=_("Address"), subtitle=client.server, subtitle_selectable=True))
+		if client.is_local():
+			server_list.append(PropertyRow(title=_("Socket"), subtitle=client.get_socket(), subtitle_selectable=True))
+		else:
+			address,port=client.get_host()
+			server_list.append(PropertyRow(title=_("Address"), subtitle=address, subtitle_selectable=True))
+			server_list.append(PropertyRow(title=_("Port"), subtitle=str(port)))
 		server_list.append(PropertyRow(title=_("Protocol"), subtitle=client.protocol_version))
 		database_list.append(PropertyRow(title=_("Songs"), subtitle=stats["songs"]))
 		database_list.append(PropertyRow(title=_("Total Playtime"), subtitle=str(Duration(stats["db_playtime"]))))
