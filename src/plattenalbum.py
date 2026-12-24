@@ -68,7 +68,7 @@ class MPRISInterface:
 	_MPRIS_PLAYER_IFACE="org.mpris.MediaPlayer2.Player"
 	_MPRIS_NAME="org.mpris.MediaPlayer2.de.wagnermartin.Plattenalbum"
 	_MPRIS_PATH="/org/mpris/MediaPlayer2"
-	_INTERFACES_XML=Gio.resources_lookup_data("/de/wagnermartin/Plattenalbum/mpris.xml", Gio.ResourceLookupFlags.NONE).get_data().decode("utf-8")
+	_INTERFACES_XML=Gio.resources_lookup_data("/de/wagnermartin/Plattenalbum/mpris.xml", Gio.ResourceLookupFlags.NONE).get_data().decode()
 	_NODE_INFO=Gio.DBusNodeInfo.new_for_xml(_INTERFACES_XML)
 	_PLAYBACK_MAPPING={"play": GLib.Variant("s", "Playing"), "pause": GLib.Variant("s", "Paused"), "stop": GLib.Variant("s", "Stopped")}
 	def __init__(self, window, client, settings):
@@ -474,8 +474,8 @@ class Client(GObject.Object):
 	def _post_connect(self):
 		self._socket.settimeout(None)
 		self._read_file=self._socket.makefile("rb")
-		self._write_file=self._socket.makefile("w", encoding='utf-8')
-		self.protocol_version=self._read_file.readline().decode('utf-8')[7:-1]
+		self._write_file=self._socket.makefile("w", encoding="utf-8")
+		self.protocol_version=self._read_file.readline().decode()[7:-1]
 
 	def _connect_tcp(self, host, port):
 		try:
@@ -515,7 +515,7 @@ class Client(GObject.Object):
 		return self._connect_tcp(host, port)
 
 	def _parse_line(self):
-		line=self._read_file.readline().decode('utf-8')
+		line=self._read_file.readline().decode()
 		if not line.endswith("\n"):
 			raise CommandError
 		line=line[:-1]
