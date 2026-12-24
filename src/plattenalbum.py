@@ -658,11 +658,13 @@ class Client(GObject.Object):
 		return self._socket.family == socket.AF_UNIX
 
 	def get_host(self):
-		assert not self.is_local()
+		if self.is_local():
+			raise RuntimeError("Not a TCP connection")
 		return self._socket.getpeername()[:2]
 
 	def get_socket(self):
-		assert self.is_local()
+		if not self.is_local():
+			raise RuntimeError("Not a socket connection")
 		socket=self._socket.getpeername()
 		if isinstance(socket, bytes):
 			return "@"+socket[1:].decode()
