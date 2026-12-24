@@ -523,7 +523,7 @@ class Client(GObject.Object):
 		line=line[:-1]
 		if line.startswith("ACK"):
 			if "you don't have permission" in line or "is not allowed" in line:
-				self.emit("server-error", _("No permission"))
+				self.emit("server-error", _("Insufficient permissions"))
 				return
 			raise CommandError(line)
 		if line == "OK":
