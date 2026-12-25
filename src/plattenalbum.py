@@ -833,7 +833,7 @@ class Client(GObject.Object):
 				"org.freedesktop.portal.OpenURI", "OpenDirectory", GLib.Variant("(sha{sv})", ("", fd_list.append(f.fileno()), {})),
 				None, Gio.DBusCallFlags.NONE, -1, fd_list)
 
-	def can_show_album(self, song):
+	def is_in_database(self, song):
 		self._clear_tagtypes()
 		self._send_command(f'find file {self._quote(song["file"])}')
 		song=self._parse_song()
@@ -2022,7 +2022,7 @@ class PlaylistSongMenu(ContextMenu):
 
 	def popup(self, row, x=-1, y=-1):
 		self._as_next_action.set_enabled(self._client.can_add_as_next(row.song))
-		self._show_album_action.set_enabled(self._client.can_show_album(row.song))
+		self._show_album_action.set_enabled(self._client.is_in_database(row.song))
 		self._show_file_action.set_enabled(self._client.can_show_file(row.song))
 		super().popup(row, x, y)
 
@@ -2962,10 +2962,9 @@ class Plattenalbum(Adw.Application):
 
 		# mpd actions
 		self._disable_on_stop_data=("next","previous","seek-forward","seek-backward")
-		self._disable_no_song_data=("tidy","enqueue")
 		self._enable_disable_on_playlist_data=("toggle-play","clear")
 		self._enable_on_reconnect_data=("stop","update","disconnect")
-		self._data=self._disable_on_stop_data+self._disable_no_song_data+self._enable_on_reconnect_data+self._enable_disable_on_playlist_data
+		self._data=self._disable_on_stop_data+self._enable_on_reconnect_data+self._enable_disable_on_playlist_data+("tidy","enqueue")
 		for name in self._data:
 			action=Gio.SimpleAction.new(name, None)
 			action.connect("activate", getattr(self, ("_on_"+name.replace("-","_"))))
@@ -3065,8 +3064,8 @@ class Plattenalbum(Adw.Application):
 			self._suspend_inhibit=0
 
 	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
-		for action in self._disable_no_song_data:
-			self.lookup_action(action).set_enabled(songpos is not None)
+		self.lookup_action("tidy").set_enabled(song)
+		self.lookup_action("enqueue").set_enabled(song and self._client.is_in_database(song))
 		if self._window.is_active() or state == "play":
 			self.withdraw_notification("title-change")
 			return
