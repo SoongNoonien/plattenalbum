@@ -522,11 +522,11 @@ class Client(GObject.Object):
 		line=line[:-1]
 		if line.startswith("ACK"):
 			match=self._FAILURE_REGEX.fullmatch(line)
-			if match["error"] == "4":
-				self.emit("server-error", _("Insufficient permissions"))
-				return
-			if match["error"] == "50" and match["current_command"] == "add":
-				self.emit("server-error", _("No song"))
+			if match["current_command"] == "add":
+				if match["error"] == "4":
+					self.emit("server-error", _("Insufficient permissions"))
+				elif match["error"] == "50":
+					self.emit("server-error", _("No song"))
 				return
 			raise CommandError(line)
 		if line == "OK":
