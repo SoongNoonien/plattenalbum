@@ -796,7 +796,7 @@ class Client(GObject.Object):
 		self._send_command(f"find {album.tag_filter()} window 0:1")
 		song=self._parse_song()
 		self._set_default_tagtypes()
-		return self._get_cover(song)
+		return self._get_cover(song)[0]
 
 	def get_duration(self, album):
 		self._send_command(f"count {album.tag_filter()}")
@@ -859,7 +859,8 @@ class Client(GObject.Object):
 	def get_single(self): return self._cached_status.get("single", "0") != "0"
 	def get_consume(self): return self._cached_status.get("consume", "0") != "0"
 
-	def _get_cover_path(self, uri):
+	def _get_cover_path(self, song):
+		uri=song["file"]
 		if self._music_directory is None:
 			return
 		song_dir=GLib.build_filenamev([self._music_directory, GLib.path_get_dirname(uri)])
@@ -892,25 +893,27 @@ class Client(GObject.Object):
 		except GLib.Error:  # cover can't be loaded
 			return FALLBACK_COVER
 
-	def _get_binary_cover(self, quoted_file):
+	def _get_binary_cover(self, song):
+		quoted_file=self._quote(song["file"])
 		try:
-			return self._cover_fetch_loop("albumart", quoted_file)
+			cover=self._cover_fetch_loop("albumart", quoted_file)
 		except CommandError:
-			try:
-				return self._cover_fetch_loop("readpicture", quoted_file)
-			except CommandError:
-				return FALLBACK_COVER
+			cover=FALLBACK_COVER
+		if cover is not FALLBACK_COVER:
+			return cover
+		try:
+			return self._cover_fetch_loop("readpicture", quoted_file)
+		except CommandError:
+			return FALLBACK_COVER
 
-	def _get_cover_with_path(self, song):
-		if (cover_path:=self._get_cover_path(song["file"])) is None:
-			return self._get_binary_cover(self._quote(song["file"])), None
+	def _get_cover(self, song):
+		cover_path=self._get_cover_path(song)
+		if cover_path is None:
+			return self._get_binary_cover(song), None
 		try:
 			return Gdk.Texture.new_from_filename(cover_path), cover_path
 		except GLib.Error:  # cover can't be loaded
-			return self._get_binary_cover(self._quote(song["file"])), None
-
-	def _get_cover(self, song):
-		return self._get_cover_with_path(song)[0]
+			return self._get_binary_cover(song), None
 
 	def _set_default_tagtypes(self):
 		self._run_command("tagtypes reset track title artist album albumartist albumartistsort date")
@@ -937,7 +940,7 @@ class Client(GObject.Object):
 			if (songid:=diff.get("songid")) is not None:
 				if song is None:
 					song=self.currentsong()
-				cover,cover_path=self._get_cover_with_path(song)
+				cover,cover_path=self._get_cover(song)
 				self.emit("songid", song, cover, cover_path, self._cached_status["state"])
 			elif song is not None:
 				self.emit("metadata", song)
