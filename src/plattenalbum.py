@@ -2967,6 +2967,7 @@ class Plattenalbum(Adw.Application):
 		self._data=self._disable_on_stop_data+self._enable_on_reconnect_data+self._enable_disable_on_playlist_data+("tidy","enqueue")
 		for name in self._data:
 			action=Gio.SimpleAction.new(name, None)
+			action.set_enabled(False)
 			action.connect("activate", getattr(self, ("_on_"+name.replace("-","_"))))
 			self.add_action(action)
 		bool_mode_data=("repeat","random")
@@ -2974,6 +2975,7 @@ class Plattenalbum(Adw.Application):
 		self._data+=bool_mode_data
 		for name in bool_mode_data:
 			action=Gio.SimpleAction.new_stateful(name, None, GLib.Variant("b", False))
+			action.set_enabled(False)
 			action.connect("change-state", self._on_bool_mode_change, name)
 			self.add_action(action)
 			self._client.connect(name, self._update_bool_action, action)
@@ -2982,6 +2984,7 @@ class Plattenalbum(Adw.Application):
 		self._data+=mode_data
 		for name in mode_data:
 			action=Gio.SimpleAction.new_stateful(name, GLib.VariantType("s"), GLib.Variant("s", "0"))
+			action.set_enabled(False)
 			action.connect("change-state", self._on_mode_change, name)
 			self.add_action(action)
 			self._client.connect(name, self._update_action, action)
