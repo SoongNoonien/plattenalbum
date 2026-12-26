@@ -864,7 +864,7 @@ class Client(GObject.Object):
 		if self._music_directory is None:
 			return
 		song_dir=GLib.build_filenamev([self._music_directory, GLib.path_get_dirname(uri)])
-		if uri.lower().endswith(".cue"):
+		if GLib.file_test(song_dir, GLib.FileTest.IS_REGULAR):
 			song_dir=GLib.path_get_dirname(song_dir)  # get actual directory of .cue file
 		if GLib.file_test(song_dir, GLib.FileTest.IS_DIR):
 			directory=GLib.Dir.open(song_dir, 0)
