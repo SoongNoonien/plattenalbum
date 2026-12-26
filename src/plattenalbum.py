@@ -255,7 +255,7 @@ class MPRISInterface:
 		self._set_property(self._MPRIS_PLAYER_IFACE, "CanGoPrevious", value)
 		self._set_property(self._MPRIS_PLAYER_IFACE, "PlaybackStatus", self._PLAYBACK_MAPPING[state])
 
-	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
+	def _on_songid_changed(self, client, song, cover, cover_path, state):
 		self._metadata=self._convert_metadata(song)
 		if cover_path is not None:
 			self._metadata["mpris:artUrl"]=GLib.Variant("s", Gio.File.new_for_path(cover_path).get_uri())
@@ -449,7 +449,7 @@ class Client(GObject.Object):
 		"disconnected": (GObject.SignalFlags.RUN_FIRST, None, ()),
 		"connected": (GObject.SignalFlags.RUN_FIRST, None, ()),
 		"server-error": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
-		"songid": (GObject.SignalFlags.RUN_FIRST, None, (Song,Gdk.Paintable,str,str,str,str,)),
+		"songid": (GObject.SignalFlags.RUN_FIRST, None, (Song,Gdk.Paintable,str,str,)),
 		"metadata": (GObject.SignalFlags.RUN_FIRST, None, (Song,)),
 		"state": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
 		"elapsed": (GObject.SignalFlags.RUN_FIRST, None, (float,float,)),
@@ -938,7 +938,7 @@ class Client(GObject.Object):
 				if song is None:
 					song=self.currentsong()
 				cover,cover_path=self._get_cover_with_path(song)
-				self.emit("songid", song, cover, cover_path, self._cached_status["song"], songid, self._cached_status["state"])
+				self.emit("songid", song, cover, cover_path, self._cached_status["state"])
 			elif song is not None:
 				self.emit("metadata", song)
 			if (elapsed:=diff.get("elapsed")) is not None:
@@ -963,7 +963,7 @@ class Client(GObject.Object):
 			diff=set(last_status)-set(self._cached_status)
 			for key in diff:
 				if "songid" == key:
-					self.emit("songid", Song(), FALLBACK_COVER, None, None, None, self._cached_status["state"])
+					self.emit("songid", Song(), FALLBACK_COVER, None, self._cached_status["state"])
 				elif "volume" == key:
 					self.emit("volume", -1)
 				elif "updating_db" == key:
@@ -2128,11 +2128,11 @@ class PlaylistView(ListBase, Gtk.ListView):
 		self._playlist_version=None
 		self._selection_model.clear()
 
-	def _refresh_selection(self, song):
-		if song is None:
+	def _refresh_selection(self, songpos):
+		if songpos is None:
 			self._selection_model.unselect()
 		else:
-			self._selection_model.select(int(song))
+			self._selection_model.select(int(songpos))
 
 	def _on_button_pressed(self, controller, n_press, x, y):
 		if (row:=self.get_row_at(x,y)) is None:
@@ -2165,9 +2165,9 @@ class PlaylistView(ListBase, Gtk.ListView):
 			self.scroll_to(selected, Gtk.ListScrollFlags.FOCUS, None)
 		self._playlist_version=version
 
-	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
+	def _on_songid_changed(self, client, song, cover, cover_path, state):
 		self._song_menu.popdown()
-		self._refresh_selection(songpos)
+		self._refresh_selection(song["pos"])
 		if self._autoscroll:
 			if (selected:=self._selection_model.get_selected()) is not None and state == "play":
 				idle_add(self.scroll_to, selected, Gtk.ListScrollFlags.FOCUS, None)
@@ -2394,14 +2394,14 @@ class PlaylistProgress(Gtk.Label):
 		self._length=0
 		self.set_text("")
 
-	def _refresh(self, song):
-		if song is None:
+	def _refresh(self, songpos):
+		if songpos is None:
 			self.set_text("")
 		else:
-			self.set_text(f"{int(song)+1}/{self._length}")
+			self.set_text(f"{int(songpos)+1}/{self._length}")
 
-	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
-		self._refresh(songpos)
+	def _on_songid_changed(self, client, song, cover, cover_path, state):
+		self._refresh(song["pos"])
 
 	def _on_playlist_changed(self, client, version, length, songpos):
 		self._length=length
@@ -2655,7 +2655,7 @@ class Player(Adw.Bin):
 		elif self._stack.get_visible_child_name() == "playlist":
 			self._playlist_page.set_needs_attention(False)
 
-	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
+	def _on_songid_changed(self, client, song, cover, cover_path, state):
 		if song:
 			self._cover.set_paintable(cover)
 			self._cover.set_visible(True)
@@ -2739,7 +2739,7 @@ class PlayerBar(Gtk.Overlay):
 		self._cover.set_paintable(FALLBACK_COVER)
 		self._cover.set_visible(False)
 
-	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
+	def _on_songid_changed(self, client, song, cover, cover_path, state):
 		if song:
 			self._cover.set_paintable(cover)
 			self._cover.set_visible(True)
@@ -3064,7 +3064,7 @@ class Plattenalbum(Adw.Application):
 			self.uninhibit(self._suspend_inhibit)
 			self._suspend_inhibit=0
 
-	def _on_songid_changed(self, client, song, cover, cover_path, songpos, songid, state):
+	def _on_songid_changed(self, client, song, cover, cover_path, state):
 		self.lookup_action("tidy").set_enabled(song)
 		self.lookup_action("enqueue").set_enabled(song and self._client.is_in_database(song))
 		if self._window.is_active() or state == "play":
