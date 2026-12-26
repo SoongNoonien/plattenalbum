@@ -882,13 +882,11 @@ class Client(GObject.Object):
 					chunk_size=int(value)
 					break
 			else:
-				break
+				return FALLBACK_COVER
 			chunk=self._read_file.read(chunk_size)
 			data.extend(chunk)
 			offset+=chunk_size
 			self._clear_response()
-		if not data:
-			return FALLBACK_COVER
 		try:
 			return Gdk.Texture.new_from_bytes(GLib.Bytes.new(data))
 		except GLib.Error:  # cover can't be loaded
