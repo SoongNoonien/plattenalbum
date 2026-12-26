@@ -2300,7 +2300,7 @@ class LyricsWindow(Gtk.Stack):
 		self._text_buffer=text_view.get_buffer()
 
 		# connect
-		self.connect("notify::song", self._on_songid_changed)
+		self.connect("notify::song", self._on_song_changed)
 
 		# packing
 		self.add_named(Gtk.ScrolledWindow(child=text_view, propagate_natural_height=True), "lyrics")
@@ -2309,11 +2309,11 @@ class LyricsWindow(Gtk.Stack):
 		self.add_named(searching_status_page, "searching")
 
 	def load(self):
-		if self.get_visible_child_name() != "lyrics" and (song:=self.get_property("song")) is not None:
+		if self.get_visible_child_name() != "lyrics" and (song:=self.get_property("song")):
 			self.set_visible_child_name("searching")
 			threading.Thread(target=self._display_lyrics, args=(song["title"][0], str(song["artist"])), daemon=True).start()
 
-	def _on_songid_changed(self, *args):
+	def _on_song_changed(self, *args):
 		self.set_visible_child_name("no-lyrics")
 		self._text_buffer.delete(self._text_buffer.get_start_iter(), self._text_buffer.get_end_iter())
 
@@ -2656,16 +2656,11 @@ class Player(Adw.Bin):
 			self._playlist_page.set_needs_attention(False)
 
 	def _on_songid_changed(self, client, song, cover, cover_path, state):
-		if song:
-			self._cover.set_paintable(cover)
-			self._cover.set_visible(True)
-			self._lyrics_window.set_property("song", song)
-			if self._stack.get_visible_child_name() == "lyrics":
-				self._lyrics_window.load()
-		else:
-			self._cover.set_visible(False)
-			self._cover.set_paintable(FALLBACK_COVER)
-			self._lyrics_window.set_property("song", None)
+		self._cover.set_visible(song)
+		self._cover.set_paintable(cover)
+		self._lyrics_window.set_property("song", song)
+		if self._stack.get_visible_child_name() == "lyrics":
+			self._lyrics_window.load()
 
 	def _on_playlist_changed(self, client, version, length, songpos):
 		self._playback_controls.set_visible(length > 0)
