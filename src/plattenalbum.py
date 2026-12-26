@@ -1368,10 +1368,14 @@ class SongList(Gtk.ListBox):
 		if (row:=self.get_row_at_y(y)) is not None:
 			return Gdk.ContentProvider.new_for_value(row.song)
 
+class Picture(Gtk.Picture):
+	def __init__(self, **kwargs):
+		super().__init__(css_classes=["cover"], accessible_role=Gtk.AccessibleRole.PRESENTATION, **kwargs)
+
 class AlbumCover(Gtk.Widget):
 	def __init__(self, **kwargs):
 		super().__init__(hexpand=True, **kwargs)
-		self._picture=Gtk.Picture(css_classes=["cover"], accessible_role=Gtk.AccessibleRole.PRESENTATION)
+		self._picture=Picture()
 		self._picture.set_parent(self)
 
 	def do_dispose(self):
@@ -2606,8 +2610,7 @@ class Player(Adw.Bin):
 		super().__init__(width_request=300, height_request=200)
 
 		# widgets
-		self._cover=Gtk.Picture(css_classes=["cover"], accessible_role=Gtk.AccessibleRole.PRESENTATION,
-			halign=Gtk.Align.CENTER, margin_start=12, margin_end=12, margin_bottom=6, visible=False)
+		self._cover=Picture(halign=Gtk.Align.CENTER, margin_start=12, margin_end=12, margin_bottom=6, visible=False)
 		self._lyrics_window=LyricsWindow()
 		playlist_window=PlaylistWindow(client)
 		self._playback_controls=PlaybackControls(client, settings)
@@ -2705,7 +2708,7 @@ class PlayerBar(Gtk.Overlay):
 		super().__init__()
 
 		# widgets
-		self._cover=Gtk.Picture(css_classes=["cover"], accessible_role=Gtk.AccessibleRole.PRESENTATION, visible=False)
+		self._cover=Picture(visible=False)
 		progress_bar=ProgressBar(client)
 		progress_bar.update_property([Gtk.AccessibleProperty.LABEL], [_("Progress bar")])
 		self._title=Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
