@@ -342,13 +342,13 @@ class SearchFilter():
 
 class TagFilter():
 	def __init__(self, **kwargs):
-		self.filter=kwargs
+		self._filter=kwargs
 
 	def __str__(self):
-		return " ".join((f"{tag} {self._quote(value)}" for tag, value in self.filter.items()))
+		return " ".join((f"{tag} {self._quote(value)}" for tag, value in self._filter.items()))
 
 	def __add__(self, other):
-		return TagFilter(**self.filter, **other.filter)
+		return TagFilter(**self._filter, **other._filter)
 
 	def _quote(self, value):
 		return f'"{value.replace("\"","\\\"")}"'
