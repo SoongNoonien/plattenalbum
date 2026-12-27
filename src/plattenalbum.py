@@ -811,13 +811,18 @@ class Client(GObject.Object):
 			yield song
 
 	def get_absolute_path(self, song):
-		stripped_uri=re.sub(r"(.*\.cue)\/track\d+$", r"\1", song["file"], flags=re.IGNORECASE)
-		if GLib.file_test(stripped_uri, GLib.FileTest.IS_REGULAR):
-			return stripped_uri
-		elif self._music_directory is not None:
-			absolute_path=GLib.build_filenamev([self._music_directory, stripped_uri])
-			if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR):
-				return absolute_path
+		if not self.is_local():
+			return
+		absolute_path=song["file"]
+		if not GLib.path_is_absolute(absolute_path):
+			if self._music_directory is None:
+				return
+			absolute_path=GLib.build_filenamev([self._music_directory, absolute_path])
+		if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR):
+			return absolute_path
+		absolute_path=GLib.path_get_dirname(absolute_path)  # Try to strip "trackNNNN" from CUE sheet paths
+		if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR):
+			return absolute_path
 
 	def can_show_file(self, song):
 		has_owner,=self._BUS.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
@@ -860,12 +865,10 @@ class Client(GObject.Object):
 	def get_consume(self): return self._cached_status.get("consume", "0") != "0"
 
 	def _get_cover_path(self, song):
-		uri=song["file"]
-		if self._music_directory is None:
+		absolute_path=self.get_absolute_path(song)
+		if absolute_path is None:
 			return
-		song_dir=GLib.build_filenamev([self._music_directory, GLib.path_get_dirname(uri)])
-		if GLib.file_test(song_dir, GLib.FileTest.IS_REGULAR):
-			song_dir=GLib.path_get_dirname(song_dir)  # get actual directory of .cue file
+		song_dir=GLib.path_get_dirname(absolute_path)
 		if GLib.file_test(song_dir, GLib.FileTest.IS_DIR):
 			directory=GLib.Dir.open(song_dir, 0)
 			while (f:=directory.read_name()) is not None:
