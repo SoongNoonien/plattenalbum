@@ -880,7 +880,7 @@ class Client(GObject.Object):
 		chunk_size=-1
 		data=bytearray()
 		while chunk_size != 0:
-			self._send_command(f'{command} {quoted_file} {offset}')
+			self._send_command(f"{command} {quoted_file} {offset}")
 			for key, value in self._parse_pairs():
 				if key == "binary":
 					chunk_size=int(value)
