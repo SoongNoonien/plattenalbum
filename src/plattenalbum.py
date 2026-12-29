@@ -886,37 +886,36 @@ class Client(GObject.Object):
 					chunk_size=int(value)
 					break
 			else:
-				return FALLBACK_COVER
+				return
 			chunk=self._read_file.read(chunk_size)
 			data.extend(chunk)
 			offset+=chunk_size
 			self._clear_response()
-		try:
-			return Gdk.Texture.new_from_bytes(GLib.Bytes.new(data))
-		except GLib.Error:  # cover can't be loaded
-			return FALLBACK_COVER
+		return data
 
-	def _get_binary_cover(self, song):
-		quoted_file=self._quote(song["file"])
+	def _get_cover_bytes(self, command, song):
 		try:
-			cover=self._cover_fetch_loop("albumart", quoted_file)
+			return GLib.Bytes.new(self._cover_fetch_loop(command, self._quote(song["file"])))
 		except CommandError:
-			cover=FALLBACK_COVER
-		if cover is not FALLBACK_COVER:
-			return cover
-		try:
-			return self._cover_fetch_loop("readpicture", quoted_file)
-		except CommandError:
-			return FALLBACK_COVER
+			return
 
 	def _get_cover(self, song):
-		cover_file=self._get_cover_file(song)
-		if cover_file is None:
-			return self._get_binary_cover(song), None
-		try:
-			return Gdk.Texture.new_from_file(cover_file), cover_file
-		except GLib.Error:  # cover can't be loaded
-			return self._get_binary_cover(song), None
+		if (cover_file:=self._get_cover_file(song)) is not None:
+			try:
+				return Gdk.Texture.new_from_file(cover_file), cover_file
+			except GLib.Error:  # cover can't be loaded
+				pass
+		if (cover_bytes:=self._get_cover_bytes("albumart", song)) is not None:
+			try:
+				return Gdk.Texture.new_from_bytes(cover_bytes), None
+			except GLib.Error:  # cover can't be loaded
+				pass
+		if (cover_bytes:=self._get_cover_bytes("readpicture", song)) is not None:
+			try:
+				return Gdk.Texture.new_from_bytes(cover_bytes), None
+			except GLib.Error:  # cover can't be loaded
+				pass
+		return FALLBACK_COVER, None
 
 	def _set_default_tagtypes(self):
 		self._run_command("tagtypes reset track title artist album albumartist albumartistsort date")
