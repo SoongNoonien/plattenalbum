@@ -148,8 +148,7 @@ class MPRISInterface:
 	def _set_loop_status(self, value):
 		self._client.repeat(int(value != "None"))
 		self._client.single(int(value == "Track"))
-		if value == "Track":
-			self._client.consume(0)
+		if value == "Track": self._client.consume(0)
 
 	def _get_loop_status(self):
 		if self._client.get_repeat():
@@ -164,9 +163,8 @@ class MPRISInterface:
 	# property methods
 	def Get(self, interface_name, prop):
 		default, getter, setter=self._prop_mapping[interface_name][prop]
-		if getter is not None:
-			return getter()
-		return default
+		if getter is None: return default
+		return getter()
 
 	def Set(self, interface_name, prop, value):
 		default, getter, setter=self._prop_mapping[interface_name][prop]
@@ -361,8 +359,7 @@ class Duration():
 			self._seconds=float(seconds)
 
 	def __str__(self):
-		if self._seconds is None:
-			return ""
+		if self._seconds is None: return ""
 		seconds=int(self._seconds)
 		days,seconds=divmod(seconds, 86400) # 86400 seconds make a day
 		hours,seconds=divmod(seconds, 3600) # 3600 seconds make an hour
@@ -374,18 +371,17 @@ class Duration():
 			return f"{hours}:{minutes:02d}:{seconds:02d}"
 		return f"{minutes:02d}:{seconds:02d}"
 
-	def __float__(self):
-		return self._seconds
+	def __float__(self): return self._seconds
 
 class MultiTag(list):
-	def __str__(self):
-		return ", ".join(self)
+	def __str__(self): return ", ".join(self)
 
 class SongMetaclass(type(GObject.Object), type(collections.UserDict)): pass
 class Song(collections.UserDict, GObject.Object, metaclass=SongMetaclass):
 	def __init__(self):
 		collections.UserDict.__init__(self)
 		GObject.Object.__init__(self)
+
 	def __setitem__(self, key, value):
 		if key == "duration":
 			super().__setitem__(key, Duration(value))
@@ -401,13 +397,13 @@ class Song(collections.UserDict, GObject.Object, metaclass=SongMetaclass):
 		if self.data:
 			if key == "albumartist":
 				return self["artist"]
-			elif key == "albumartistsort":
+			if key == "albumartistsort":
 				return self["albumartist"]
-			elif key == "title":
+			if key == "title":
 				return MultiTag([GLib.path_get_basename(self.data["file"])])
-			elif key == "duration":
+			if key == "duration":
 				return Duration()
-			elif key in ("track", "artist", "album", "date"):
+			if key in ("track", "artist", "album", "date"):
 				return MultiTag([""])
 
 	def get_album_artist(self):
@@ -447,13 +443,11 @@ class Cover(GObject.Object):
 		self.paintable=paintable
 		self.file=file
 
-	def __bool__(self):
-		return self.paintable is not FALLBACK_COVER
+	def __bool__(self): return self.paintable is not FALLBACK_COVER
 
 	@classmethod
 	def new_from_file(cls, file):
-		if file is None:
-			return cls()
+		if file is None: return cls()
 		try:
 			return cls(Gdk.Texture.new_from_file(file), file)
 		except GLib.Error:  # cover can't be loaded
@@ -461,8 +455,7 @@ class Cover(GObject.Object):
 
 	@classmethod
 	def new_from_bytes(cls, data):
-		if data is None:
-			return cls()
+		if data is None: return cls()
 		try:
 			return cls(Gdk.Texture.new_from_bytes(data))
 		except GLib.Error:  # cover can't be loaded
@@ -528,8 +521,7 @@ class Client(GObject.Object):
 
 	def _connect_unix(self, socket_path):
 		self._socket=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-		if socket_path[0] == "@":
-			socket_path="\0"+socket_path[1:]
+		if socket_path[0] == "@": socket_path="\0"+socket_path[1:]
 		try:
 			self._socket.connect(socket_path)
 		except OSError:
@@ -538,14 +530,12 @@ class Client(GObject.Object):
 		return True
 
 	def _connect(self, host, port):
-		if host[0] == "@" or host[0] == "/":
-			return self._connect_unix(host)
+		if host[0] == "@" or host[0] == "/": return self._connect_unix(host)
 		return self._connect_tcp(host, port)
 
 	def _parse_line(self):
 		line=self._read_file.readline().decode()
-		if not line.endswith("\n"):
-			raise CommandError
+		if not line.endswith("\n"): raise CommandError
 		line=line[:-1]
 		if line.startswith("ACK"):
 			match=self._FAILURE_REGEX.fullmatch(line)
@@ -556,8 +546,7 @@ class Client(GObject.Object):
 					self.emit("server-error", _("No song"))
 				return
 			raise CommandError(line)
-		if line == "OK":
-			return
+		if line == "OK": return
 		return line
 
 	def _parse_pairs(self):
@@ -578,13 +567,11 @@ class Client(GObject.Object):
 				yield song
 				song=Song()
 			song[key]=value
-		if song:
-			yield song
+		if song: yield song
 
 	def _parse_song(self):
 		song=Song()
-		for song in self._parse_songs():
-			continue
+		for song in self._parse_songs(): continue
 		return song
 
 	def _send_command(self, command):
@@ -592,8 +579,7 @@ class Client(GObject.Object):
 		self._write_file.flush()
 
 	def _clear_response(self):
-		while self._parse_line() is not None:
-			continue
+		while self._parse_line() is not None: continue
 
 	def _run_command(self, command):
 		self._send_command(command)
@@ -688,24 +674,20 @@ class Client(GObject.Object):
 		return self._socket.family == socket.AF_UNIX
 
 	def get_host(self):
-		if self.is_local():
-			raise RuntimeError("Not a TCP connection")
+		if self.is_local(): raise RuntimeError("Not a TCP connection")
 		return self._socket.getpeername()[:2]
 
 	def get_socket(self):
-		if not self.is_local():
-			raise RuntimeError("Not a socket connection")
+		if not self.is_local(): raise RuntimeError("Not a socket connection")
 		socket=self._socket.getpeername()
-		if isinstance(socket, bytes):
-			return "@"+socket[1:].decode()
+		if isinstance(socket, bytes): return "@"+socket[1:].decode()
 		return socket
 
 	def delete_song(self, song):
 		try:
-			self._run_command(f'playlistid {song["id"]}')  # check if songid is valid, i.e. the song is still in the playlist
+			self._run_command(f'deleteid {song["id"]}')
 		except CommandError:
 			return
-		self._run_command(f'deleteid {song["id"]}')
 
 	def add_song(self, song, position):
 		self._run_command(f'add {self._quote(song["file"])} {position}')
@@ -720,11 +702,9 @@ class Client(GObject.Object):
 
 	def can_add_as_next(self, song):
 		current_songpos=self._cached_status.get("song")
-		if current_songpos is None:
-			return False
+		if current_songpos is None: return False
 		songpos=song["pos"]
-		if songpos is None:
-			return True
+		if songpos is None: return True
 		current_songpos=int(current_songpos)
 		songpos=int(songpos)
 		return current_songpos != songpos != current_songpos+1
@@ -838,18 +818,14 @@ class Client(GObject.Object):
 			yield song
 
 	def get_absolute_path(self, song):
-		if not self.is_local():
-			return
+		if not self.is_local(): return
 		absolute_path=song["file"]
 		if not GLib.path_is_absolute(absolute_path):
-			if self._music_directory is None:
-				return
+			if self._music_directory is None: return
 			absolute_path=GLib.build_filenamev([self._music_directory, absolute_path])
-		if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR):
-			return absolute_path
+		if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR): return absolute_path
 		absolute_path=GLib.path_get_dirname(absolute_path)  # Try to strip "trackNNNN" from CUE sheet paths
-		if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR):
-			return absolute_path
+		if GLib.file_test(absolute_path, GLib.FileTest.IS_REGULAR): return absolute_path
 
 	def can_show_file(self, song):
 		has_owner,=self._BUS.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
@@ -893,8 +869,7 @@ class Client(GObject.Object):
 
 	def _get_cover_file(self, song):
 		absolute_path=self.get_absolute_path(song)
-		if absolute_path is None:
-			return
+		if absolute_path is None: return
 		song_dir=GLib.path_get_dirname(absolute_path)
 		if GLib.file_test(song_dir, GLib.FileTest.IS_DIR):
 			directory=GLib.Dir.open(song_dir, 0)
@@ -1159,8 +1134,7 @@ class ServerInfo(Adw.Dialog):
 # general purpose widgets #
 ###########################
 
-class ListRow(Gtk.Box):
-	pass
+class ListRow(Gtk.Box): pass
 
 class ListBase():
 	def get_focus_row(self):
@@ -1168,10 +1142,8 @@ class ListBase():
 
 	def get_row_at(self, x, y):
 		widget=self.pick(x,y,Gtk.PickFlags.DEFAULT)
-		if widget is self or widget is None:
-			return
-		if (row:=widget.get_ancestor(ListRow)) is not None:
-			return row
+		if widget is self or widget is None: return
+		if (row:=widget.get_ancestor(ListRow)) is not None: return row
 
 class HeadingBox(Gtk.Box):
 	def __init__(self, heading, widget):
@@ -1202,8 +1174,7 @@ class SelectionModel(GObject.Object, Gio.ListModel, Gtk.SelectionModel):
 		self._data.extend(data)
 		self.items_changed(n, 0, self.get_n_items())
 
-	def get_selected(self):
-		return self._selected
+	def get_selected(self): return self._selected
 
 	def set(self, position, item):
 		if position < len(self._data):
@@ -1287,8 +1258,7 @@ class SongMenu(ContextMenu):
 		# actions
 		self.new_action("append", lambda *args: self._client.append_song(self.get_parent().song))
 		self._as_next_action=self.new_action("as-next", lambda *args: self._client.add_as_next_song(self.get_parent().song))
-		if show_album:
-			self.new_action("show-album", lambda *args: self._client.show_album(self.get_parent().song))
+		if show_album: self.new_action("show-album", lambda *args: self._client.show_album(self.get_parent().song))
 		self._show_file_action=self.new_action("show-file", lambda *args: self._client.show_file(self.get_parent().song))
 
 		# menu model
@@ -1296,8 +1266,7 @@ class SongMenu(ContextMenu):
 		menu.append(_("_Append"), "menu.append")
 		menu.append(_("As _Next"), "menu.as-next")
 		subsection=Gio.Menu()
-		if show_album:
-			subsection.append(_("Show Al_bum"), "menu.show-album")
+		if show_album: subsection.append(_("Show Al_bum"), "menu.show-album")
 		subsection.append(_("Show _File"), "menu.show-file")
 		menu.append_section(None, subsection)
 		self.set_menu_model(menu)
@@ -1314,8 +1283,8 @@ class SongActionRow(Adw.ActionRow):
 
 		# populate
 		self.set_title(song["title"][0])
-		if subtitle:=", ".join(artist for artist in song["artist"] if artist != hide_artist):
-			self.set_subtitle(subtitle)
+		subtitle=", ".join(artist for artist in song["artist"] if artist != hide_artist)
+		if subtitle: self.set_subtitle(subtitle)
 		length=Gtk.Label(label=str(song["duration"]), xalign=1, single_line_mode=True, css_classes=["numeric", "dimmed"])
 		self.add_suffix(length)
 		if show_track:
@@ -1387,8 +1356,7 @@ class SongList(Gtk.ListBox):
 			return Gdk.ContentProvider.new_for_value(row.song)
 
 class Picture(Gtk.Picture):
-	def __init__(self, **kwargs):
-		super().__init__(css_classes=["cover"], accessible_role=Gtk.AccessibleRole.PRESENTATION, **kwargs)
+	def __init__(self, **kwargs): super().__init__(css_classes=["cover"], accessible_role=Gtk.AccessibleRole.PRESENTATION, **kwargs)
 
 class AlbumCover(Gtk.Widget):
 	def __init__(self, **kwargs):
@@ -1479,9 +1447,9 @@ class SearchView(Gtk.Stack):
 		status_page=Adw.StatusPage(icon_name="edit-find-symbolic", title=_("No Results"), description=_("Try a different search"))
 
 		# connect
-		self._artist_list.connect("row-activated", self._on_artist_activate)
+		self._artist_list.connect("row-activated", lambda list_box, row: self.emit("artist-selected", row.artist))
 		self._artist_list.connect("keynav-failed", self._on_keynav_failed)
-		self._album_list.connect("row-activated", self._on_album_activate)
+		self._album_list.connect("row-activated", lambda list_box, row: self.emit("album-selected", row.album))
 		self._album_list.connect("keynav-failed", self._on_keynav_failed)
 
 		# packing
@@ -1509,12 +1477,6 @@ class SearchView(Gtk.Stack):
 		self._song_list.remove_all()
 		self._adj.set_value(0.0)
 		self.set_visible_child_name("no-results")
-
-	def _on_artist_activate(self, list_box, row):
-		self.emit("artist-selected", row.artist)
-
-	def _on_album_activate(self, list_box, row):
-		self.emit("album-selected", row.album)
 
 	def _on_keynav_failed(self, list_box, direction):
 		if (root:=list_box.get_root()) is not None:
@@ -1765,8 +1727,7 @@ class AlbumsPage(Adw.NavigationPage):
 		self._artist=None
 
 	def display(self, artist):
-		if artist == self._artist:
-			return
+		if artist == self._artist: return
 		self._settings.set_property("cursor-watch", True)
 		self._artist=artist
 		self._selection_model.clear()
@@ -2390,7 +2351,7 @@ class BitRate(Gtk.Label):
 
 		# connect
 		client.connect("bitrate", self._on_bitrate)
-		client.connect("disconnected", self._on_disconnected)
+		client.connect("disconnected", lambda *args: self.set_text(""))
 
 	def _on_bitrate(self, client, bitrate):
 		# handle unknown bitrates: https://github.com/MusicPlayerDaemon/MPD/issues/428#issuecomment-442430365
@@ -2398,9 +2359,6 @@ class BitRate(Gtk.Label):
 			self.set_text("")
 		else:
 			self.set_text(self._mask.format(bitrate=bitrate))
-
-	def _on_disconnected(self, *args):
-		self.set_text("")
 
 class PlaylistProgress(Gtk.Label):
 	def __init__(self, client):
@@ -2410,7 +2368,7 @@ class PlaylistProgress(Gtk.Label):
 		# connect
 		client.connect("songid", self._on_songid_changed)
 		client.connect("playlist", self._on_playlist_changed)
-		client.connect("disconnected", self._on_disconnected)
+		client.connect("disconnected", lambda *args: self._clear())
 
 	def _clear(self):
 		self._length=0
@@ -2428,9 +2386,6 @@ class PlaylistProgress(Gtk.Label):
 	def _on_playlist_changed(self, client, version, length, songpos):
 		self._length=length
 		self._refresh(songpos)
-
-	def _on_disconnected(self, *args):
-		self._clear()
 
 class PlaybackControls(Gtk.Box):
 	def __init__(self, client, settings):
@@ -2512,8 +2467,7 @@ class PlaybackControls(Gtk.Box):
 			self._rest.set_text(str(Duration(duration-elapsed)))
 
 	def _on_change_value(self, scale, scroll, value):  # value is inaccurate (can be above upper limit)
-		if scroll == Gtk.ScrollType.JUMP:
-			return False
+		if scroll == Gtk.ScrollType.JUMP: return False
 		duration=self._adjustment.get_upper()
 		pos=max(min(value, duration), 0)
 		try:
@@ -2734,7 +2688,7 @@ class PlayerBar(Gtk.Overlay):
 
 		# connect
 		client.connect("songid", self._on_songid_changed)
-		client.connect("disconnected", self._on_disconnected)
+		client.connect("disconnected", lambda *args: self._clear())
 
 		# packing
 		title_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
@@ -2763,9 +2717,6 @@ class PlayerBar(Gtk.Overlay):
 			self._subtitle.set_text(str(song["artist"]))
 		else:
 			self._clear()
-
-	def _on_disconnected(self, *args):
-		self._clear()
 
 ###############
 # main window #
